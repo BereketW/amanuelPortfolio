@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { atlasOrder, clips, formatDuration, poster } from "@/lib/reel";
 import { usePlayer } from "@/components/Providers";
-import { MEDIA_VERSION } from "@/lib/media";
+import { mediaUrl } from "@/lib/media";
 
 export default function ReelStrip() {
   const play = usePlayer();
@@ -26,7 +26,7 @@ export default function ReelStrip() {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const stage = stageRef.current;
       ribbonRef.current = createRibbon(stage, {
-        atlasUrl: `/media/atlas.webp?v=${MEDIA_VERSION}`,
+        atlasUrl: mediaUrl("atlas.webp"),
         clipCount: atlasOrder.length,
         reduced,
         onHover: (clip, x, y) => {

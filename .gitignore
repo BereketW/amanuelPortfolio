@@ -17,6 +17,9 @@
 /.next/
 /.next-prod/
 /.taste-skill/
+/.cdn/
+# Encoded media lives on the Cloudflare Pages CDN (scripts/deploy-media.sh)
+/public/media/
 /out/
 
 # production
@@ -41,3 +44,4 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+

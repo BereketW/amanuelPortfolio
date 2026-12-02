@@ -1,6 +1,6 @@
 import Clip from "@/components/Clip";
 import { clips, formatDuration } from "@/lib/reel";
-import { MEDIA_VERSION } from "@/lib/media";
+import { mediaUrl } from "@/lib/media";
 
 export default function Showreel() {
   const c = clips.showreel;
@@ -19,7 +19,7 @@ export default function Showreel() {
           <span>Reels, brand spots, YouTube, long-form</span>
         </div>
         <div className="thumb">
-          <img src={`/media/showreel-thumb.webp?v=${MEDIA_VERSION}`} alt="A frame from the showreel" width="1280" height="720" loading="lazy" />
+          <img src={mediaUrl("showreel-thumb.webp")} alt="A frame from the showreel" width="1280" height="720" loading="lazy" />
         </div>
         <button className="btn" type="button" data-play="showreel">
           Play with sound <span className="btn-mark" aria-hidden="true" />

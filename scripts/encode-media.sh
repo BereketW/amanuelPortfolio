@@ -3,6 +3,8 @@
 #   {id}.mp4 / {id}.av1.mp4         muted preview loops (1080p wide, 720x1280 tall)
 #   {id}-hq.mp4 / {id}-hq.av1.mp4   player with sound (up to 1440p wide, 1080x1920 tall)
 #   {id}.webp                        poster
+# Upload afterwards: npx wrangler pages deploy .cdn --project-name amanuelt-media
+# (see README), then bump MEDIA_VERSION in lib/media.js.
 SRC="${1:?usage: scripts/encode-media.sh <folder of source clips>}"
 OUT="$(cd "$(dirname "$0")/.." && pwd)/public/media"
 mkdir -p "$OUT"
@@ -18,7 +20,11 @@ job() {
   case $kind in
     pv264) ffmpeg -v error -y -i "$in" -vf "$pv,format=yuv420p" -c:v libx264 -preset slow -crf 21 -maxrate 6M -bufsize 12M -profile:v high -g 60 $COL -an -movflags +faststart "$OUT/$n.mp4" ;;
     pvav1) ffmpeg -v error -y -i "$in" -vf "$pv,format=yuv420p" -c:v libsvtav1 -preset 5 -crf 32 -g 60 -svtav1-params tune=0 $COL -an -movflags +faststart "$OUT/$n.av1.mp4" ;;
-    hq264) ffmpeg -v error -y -i "$in" -vf "$hq,format=yuv420p" -c:v libx264 -preset slow -crf 18 -maxrate 14M -bufsize 28M -profile:v high -g 60 $COL -c:a aac -b:a 192k -movflags +faststart "$OUT/$n-hq.mp4" ;;
+    # Cloudflare Pages serves files up to 25 MiB, so the cap is the lower of
+    # 14 Mb/s and what fits ~24 MiB for this clip's length (less the audio).
+    hq264) d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$in")
+           mr=$(echo "r=(24*8388608/$d - 192000)/1000; if (r > 14000) r=14000; scale=0; r/1" | bc)
+           ffmpeg -v error -y -i "$in" -vf "$hq,format=yuv420p" -c:v libx264 -preset slow -crf 18 -maxrate ${mr}k -bufsize $((mr*5/4))k -profile:v high -g 60 $COL -c:a aac -b:a 192k -movflags +faststart "$OUT/$n-hq.mp4" ;;
     hqav1) ffmpeg -v error -y -i "$in" -vf "$hq,format=yuv420p" -c:v libsvtav1 -preset 5 -crf 26 -g 60 -svtav1-params tune=0 $COL -c:a aac -b:a 192k -movflags +faststart "$OUT/$n-hq.av1.mp4" ;;
     poster) d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$in")
             t=$(echo "$d*0.35" | bc); case $n in p07) t=3;; p05) t=1.2;; p06) t=1.0;; esac

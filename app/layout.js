@@ -1,5 +1,6 @@
 import { Archivo, Noto_Sans_Ethiopic } from "next/font/google";
 import "./globals.css";
+import { mediaUrl } from "@/lib/media";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -25,7 +26,7 @@ export const metadata = {
     title: "Amanuel Teferi — Video editor",
     description:
       "Short and long edits for brands and creators, captioned in Amharic and English.",
-    images: ["/media/og.jpg"],
+    images: [mediaUrl("og.jpg")],
   },
 };
 

@@ -34,3 +34,21 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Media (videos and images)
+
+The encoded clips are served from a Cloudflare Pages CDN, not from this repo:
+`https://amanuelt-media.pages.dev/media/…`. Vercel points the site at it with
+the `NEXT_PUBLIC_MEDIA_BASE` environment variable. Locally that variable is
+unset, so the files come from `public/media/` (git-ignored).
+
+To change the media:
+
+1. `scripts/encode-media.sh "<folder of source clips>"` writes every rendition
+   into `public/media/` (H.264 and AV1, preview and full quality, posters),
+   keeping each file under Cloudflare's 25 MiB limit.
+2. `scripts/deploy-media.sh` uploads `public/media/` to the CDN (needs
+   `npx wrangler login` once). It also deploys `scripts/cdn-worker.js`, which
+   answers HTTP range requests; Pages doesn't, and Safari needs them to play video.
+3. Bump `MEDIA_VERSION` in `lib/media.js` so browsers fetch the new files, then
+   push.
