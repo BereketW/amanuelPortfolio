@@ -15,6 +15,8 @@
 
 # next.js
 /.next/
+/.next-prod/
+/.taste-skill/
 /out/
 
 # production

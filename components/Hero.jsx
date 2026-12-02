@@ -1,150 +1,191 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { Download, ArrowRight, Linkedin, Mail, Send } from "lucide-react";
-import { motion } from "framer-motion";
-import { TypeAnimation } from "react-type-animation";
+import { useEffect, useRef, useState } from "react";
+import { clips, formatDuration, poster } from "@/lib/reel";
+import { reducedMotion, saveData, videoUrl } from "@/lib/media";
+import { site } from "@/lib/site";
+
+const links = [
+  ["Work", "#work"],
+  ["Reel", "#reel"],
+  ["Process", "#process"],
+  ["About", "#about"],
+  ["Contact", "#contact"],
+];
+
+// The name holds the corners; the footage cuts beneath it. The words that go
+// with each cut live in the pinned layer too, so no text ever scrolls under
+// the name: only footage passes behind it.
+const screens = [
+  { id: "p01", alt: "Amharic explainer reel: a presenter with kinetic captions" },
+  { id: "p05", alt: "Marketing explainer reel with cut-out graphics" },
+  { id: "l04", alt: "Talking-head YouTube episode with animated titles" },
+];
+
+function Meta({ id }) {
+  const c = clips[id];
+  return (
+    <span className="caption num">
+      <b>{c.client}</b> · {c.kind} · {c.aspect} · {formatDuration(c.duration)}
+    </span>
+  );
+}
 
 export default function Hero() {
-  const socialMedias = [
-    { name: "LinkedIn", icon: Linkedin, link: "#" },
-    { name: "Email", icon: Mail, link: "#" },
-    { name: "Telegram", icon: Send, link: "#" },
-  ];
+  const ref = useRef(null);
+  const [active, setActive] = useState(0);
+  const videoRefs = useRef([]);
+
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = ref.current;
+      if (!el) return;
+      const panels = el.querySelectorAll(".hp");
+      const mid = window.innerHeight * 0.55;
+      let a = 0;
+      panels.forEach((p, i) => {
+        if (p.getBoundingClientRect().top < mid) a = i;
+      });
+      setActive(a);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  // Only the clip on top of the monitor plays. The first one waits until the
+  // page has painted and gone idle, so its poster (preloaded) is what the
+  // visitor sees first and the video never competes with the first paint.
+  useEffect(() => {
+    // the next cut's poster is fetched one step ahead
+    videoRefs.current.forEach((v, i) => {
+      if (v && i <= active + 1 && !v.getAttribute("poster")) v.poster = poster(screens[i].id);
+    });
+    if (reducedMotion() || saveData()) return;
+    let alive = true;
+    const run = () =>
+      videoRefs.current.forEach((v, i) => {
+        if (!v) return;
+        if (i === active) {
+          const start = () => alive && v.play().catch(() => {});
+          if (v.getAttribute("src")) start();
+          else
+            videoUrl(screens[i].id).then((url) => {
+              if (!alive) return;
+              v.src = url;
+              start();
+            });
+        } else {
+          v.pause();
+        }
+      });
+    if (document.readyState === "complete") run();
+    else {
+      const onLoad = () => (window.requestIdleCallback || setTimeout)(run, { timeout: 1200 });
+      window.addEventListener("load", onLoad, { once: true });
+      return () => {
+        alive = false;
+        window.removeEventListener("load", onLoad);
+      };
+    }
+    return () => {
+      alive = false;
+    };
+  }, [active]);
+
+  const slot = (i) => ({
+    className: "hero-say",
+    "data-on": active === i,
+    inert: active !== i ? true : undefined,
+    "aria-hidden": active !== i ? true : undefined,
+  });
 
   return (
-    <main className="container mx-auto px-4 py-12 md:py-24 lg:py-32 overflow-hidden">
-      <div className="flex flex-col lg:flex-row items-center justify-between gap-12">
-        <motion.section
-          className="w-full lg:w-1/2 space-y-8"
-          initial={{ opacity: 0, x: -50 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <motion.div
-            className="inline-block"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            <span className="text-primary text-sm md:text-base font-semibold py-2 px-4 bg-primary/10 rounded-full">
-              Architect, Graphic Designer & UI/UX Designer
-            </span>
-          </motion.div>
-          <h1 className="font-bold text-4xl md:text-5xl lg:text-6xl leading-tight">
-            Hello, I'm{" "}
-            <span className="text-primary block mt-2">
-              <TypeAnimation
-                sequence={[
-                  "Amanuel Teferi",
-                  1000,
-                  "an Architect",
-                  1000,
-                  "a UI/UX Designer",
-                  1000,
-                  "a Graphic Designer",
-                  1000,
-                ]}
-                wrapper="span"
-                speed={50}
-                repeat={Number.POSITIVE_INFINITY}
-              />
-            </span>
-          </h1>
-          <motion.p
-            className="text-muted-foreground text-lg md:text-xl max-w-2xl"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.5 }}
-          >
-            I excel at crafting architecture and am proficient in various
-            graphic design and UI/UX design disciplines, creating stunning
-            visual experiences that captivate and inspire.
-          </motion.p>
-          <motion.div
-            className="flex flex-wrap gap-6 items-center"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.5 }}
-          >
-            <Link
-              className="group inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-105"
-              href="/"
-              download={true}
-            >
-              Download CV
-              <Download className="ml-2 h-4 w-4 group-hover:translate-y-0.5 transition-transform" />
-            </Link>
-            <div className="flex items-center gap-4">
-              {socialMedias.map((link, index) => (
-                <motion.div
-                  key={link.name}
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.9 }}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 + index * 0.1, duration: 0.3 }}
-                >
-                  <Link
-                    href={link.link}
-                    className=" transition-colors"
-                    aria-label={link.name}
-                  >
-                    <link.icon className="w-5 h-5 text-primary" />
-                  </Link>
-                </motion.div>
-              ))}
+    <section className="hero" id="top" ref={ref} aria-label="Introduction">
+      {/* The first frame of the monitor is the largest thing on the first screen. */}
+      <link rel="preload" as="image" href={poster(screens[0].id)} fetchPriority="high" />
+      <div className="hero-pin">
+        <h1 className="display">
+          <span className="hero-word w1">
+            Amanuel
+          </span>{" "}
+          <span className="hero-word w2">
+            Teferi
+          </span>
+          <span className="sr-only">, video editor</span>
+        </h1>
+
+        <div className="hero-slot">
+          <div {...slot(0)}>
+            <div data-reveal>
+              <p>Video editor for brands and creators. Short reels to long episodes, captioned in Amharic and English.</p>
+              <div className="hp-actions">
+                <button className="btn" type="button" data-play="showreel">
+                  Watch the showreel <span className="btn-mark" aria-hidden="true" />
+                </button>
+                <a className="link" href="#contact">
+                  Start a project
+                </a>
+              </div>
+              <p className="hp-ge ge" lang="am">
+                {site.nameAmharic}
+              </p>
             </div>
-          </motion.div>
-        </motion.section>
-        <motion.section
-          className="w-full lg:w-1/2 flex justify-center lg:justify-end"
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="relative">
-            <motion.div
-              className="absolute inset-0 bg-gradient-to-br from-primary/20 to-primary/5 rounded-full blur-3xl"
-              animate={{
-                scale: [1, 1.1, 1],
-                rotate: [0, 10, 0],
-              }}
-              transition={{
-                duration: 5,
-                repeat: Number.POSITIVE_INFINITY,
-                repeatType: "reverse",
-              }}
-            />
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              transition={{ type: "spring", stiffness: 300 }}
-            >
-              <Image
-                className="rounded-full w-64 h-64 sm:w-80 sm:h-80 lg:w-[500px] lg:h-[500px] object-cover border-4 border-primary relative z-10"
-                src="/assets/port1.png"
-                alt="Amanuel Teferi"
-                width={500}
-                height={500}
-              />
-            </motion.div>
           </div>
-        </motion.section>
+          <div {...slot(1)}>
+            <p>Vertical for the feed, wide for the long watch.</p>
+            <Meta id="p05" />
+          </div>
+          <div {...slot(2)}>
+            <p>Wide and long when the story needs the room.</p>
+            <Meta id="l04" />
+          </div>
+        </div>
+
+        <nav className="hp-index" aria-label="Sections" data-on={active === 0} inert={active !== 0 ? true : undefined}>
+          <div data-reveal>
+            {links.map(([label, href]) => (
+              <a key={href} className="link" href={href}>
+                {label}
+              </a>
+            ))}
+          </div>
+        </nav>
+        {/* One program monitor: it holds its place and cuts between clips,
+            changing shape from tall to vertical to wide as the edit does. */}
+        <div className="hero-monitor" data-shape={active} data-play={screens[active].id}>
+          {screens.map((s, i) => (
+            <div key={s.id} className="hm-layer" data-on={i <= active} style={{ zIndex: i + 1 }}>
+              <video
+                ref={(v) => (videoRefs.current[i] = v)}
+                poster={i === 0 ? poster(s.id) : undefined}
+                muted
+                loop
+                playsInline
+                preload="none"
+                aria-label={s.alt}
+              />
+            </div>
+          ))}
+        </div>
       </div>
-      <motion.div
-        className="mt-16 md:mt-24 text-center"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6, duration: 0.5 }}
-      >
-        <Link
-          href="#projects"
-          className="inline-flex items-center text-primary hover:text-primary/80 transition-colors group"
-        >
-          View My Projects
-          <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-        </Link>
-      </motion.div>
-    </main>
+
+      {/* Spacers: the scroll distance each cut is held for. */}
+      <div className="hero-panels" aria-hidden="true">
+        {screens.map((s, i) => (
+          <div key={s.id} className={`hp hp-${i + 1}`} />
+        ))}
+      </div>
+    </section>
   );
 }
