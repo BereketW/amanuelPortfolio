@@ -3,8 +3,8 @@
 //
 // Pages answers Range requests with 200 and the whole file. Safari will not
 // play <video> without 206 Partial Content, and seeking needs it everywhere,
-// so this worker slices the static asset itself. Chunks are passed through
-// with subarray (no copying), so CPU per request stays small.
+// so this worker slices the static asset itself: it skips to the start in
+// JavaScript and lets the runtime stream the rest, so CPU per request is small.
 
 // File name -> byte size, generated at deploy time. The asset store streams
 // files without a Content-Length, so ranges are computed from this.
@@ -34,36 +34,36 @@ function parseRange(header, size) {
   return { start, end };
 }
 
-// Stream bytes [start, end] of a body, skipping and trimming whole chunks.
-function slice(body, start, end) {
+// Write bytes [start, end] of an asset body into a FixedLengthStream. Only
+// the skip to `start` (and a bounded end) runs in JavaScript; an open-ended
+// range is handed to the runtime's native pipe, which costs no CPU time.
+async function writeRange(body, writable, start, end, size) {
   const reader = body.getReader();
+  const writer = writable.getWriter();
   let pos = 0;
-  return new ReadableStream({
-    async pull(controller) {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return controller.close();
-        const from = pos;
-        pos += value.byteLength;
-        if (pos <= start) continue; // entirely before the range
-        const a = Math.max(0, start - from);
-        const b = Math.min(value.byteLength, end + 1 - from);
-        controller.enqueue(a === 0 && b === value.byteLength ? value : value.subarray(a, b));
-        if (pos > end) {
-          reader.cancel();
-          controller.close();
-        }
-        return;
-      }
-    },
-    cancel(reason) {
-      return reader.cancel(reason);
-    },
-  });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const from = pos;
+    pos += value.byteLength;
+    if (pos <= start) continue; // entirely before the range
+    const a = Math.max(0, start - from);
+    const b = Math.min(value.byteLength, end + 1 - from);
+    await writer.write(a === 0 && b === value.byteLength ? value : value.subarray(a, b));
+    if (pos > end) break;
+    if (end === size - 1) {
+      // The rest of the file is wanted as is: let the runtime stream it.
+      reader.releaseLock();
+      writer.releaseLock();
+      return body.pipeTo(writable);
+    }
+  }
+  await reader.cancel();
+  await writer.close();
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/media/")) return env.ASSETS.fetch(request);
 
@@ -99,7 +99,7 @@ export default {
         return new Response(null, { status: 200, headers });
       }
       const { readable, writable } = new FixedLengthStream(size);
-      asset.body.pipeTo(writable).catch(() => {});
+      ctx.waitUntil(asset.body.pipeTo(writable).catch(() => {}));
       return new Response(readable, { status: 200, headers });
     }
 
@@ -111,8 +111,10 @@ export default {
       return new Response(null, { status: 206, headers });
     }
     // FixedLengthStream makes the runtime send a real Content-Length.
+    // waitUntil keeps the copy running for as long as the client is reading.
     const { readable, writable } = new FixedLengthStream(end - start + 1);
-    slice(asset.body, start, end).pipeTo(writable).catch(() => {});
+    const copy = start === 0 && end === size - 1 ? asset.body.pipeTo(writable) : writeRange(asset.body, writable, start, end, size);
+    ctx.waitUntil(copy.catch(() => {}));
     return new Response(readable, { status: 206, headers });
   },
 };
