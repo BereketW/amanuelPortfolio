@@ -1,21 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { atlasOrder, clips, formatDuration } from "@/lib/reel";
+import { clips, filmOrder, formatDuration } from "@/lib/reel";
 import { usePlayer } from "@/components/Providers";
-import { mediaUrl } from "@/lib/media";
+import { imageUrl, mediaUrl } from "@/lib/media";
+
+/* "The whole reel" as one strip of film: every edit is a frame. The section
+   pins for a few screens while scrolling winds the film along its wave; the
+   corners read out the frame in the middle, the way a contact sheet would. */
+
+const pad = (n) => String(n).padStart(2, "0");
 
 export default function ReelStrip() {
   const play = usePlayer();
+  const sectionRef = useRef(null);
   const stageRef = useRef(null);
-  const labelRef = useRef(null);
   const ribbonRef = useRef(null);
   const [gl, setGl] = useState("on");
+  const [active, setActive] = useState(0);
   const [hot, setHot] = useState(-1);
 
   useEffect(() => {
     let disposed = false;
-    // Three.js and the frame atlas are only fetched as the strip comes near.
+    // Three.js and the film sheet are only fetched as the strip comes near.
     const boot = async () => {
       const { createRibbon, webglAvailable } = await import("@/components/ribbon");
       if (disposed) return;
@@ -23,34 +30,31 @@ export default function ReelStrip() {
         setGl("off");
         return;
       }
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const stage = stageRef.current;
-      ribbonRef.current = createRibbon(stage, {
-        atlasUrl: mediaUrl("atlas.webp"),
-        clipCount: atlasOrder.length,
-        reduced,
-        onHover: (clip, x, y) => {
-          setHot(clip);
-          const label = labelRef.current;
-          if (!label) return;
-          if (clip < 0) {
-            label.dataset.on = "false";
-            return;
-          }
-          const c = clips[atlasOrder[clip]];
-          label.textContent = [c.client, c.kind !== c.client && c.kind, formatDuration(c.duration), "click to play"]
-            .filter(Boolean)
-            .join(" · ");
-          const r = stage.getBoundingClientRect();
-          if (x !== undefined) {
-            const lx = Math.min(x - r.left + 16, r.width - label.offsetWidth - 8);
-            label.style.transform = `translate(${lx}px, ${y - r.top + 18}px)`;
-          }
-          label.dataset.on = "true";
-        },
-        onSelect: (clip) => play(atlasOrder[clip]),
+      // edge printing is set in the page's own face, once it has loaded
+      const font = getComputedStyle(document.body).fontFamily;
+      await document.fonts.load(`700 40px ${font}`).catch(() => {});
+      if (disposed) return;
+      ribbonRef.current = createRibbon(stageRef.current, {
+        sheetUrl: imageUrl("film"),
+        count: filmOrder.length,
+        font,
+        reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        onHover: (f) => setHot(f),
+        onActive: (f) => setActive(f),
+        onSelect: (f) => play(filmOrder[f]),
       });
+      onScroll();
     };
+
+    // progress through the pinned run: 0 at its start, 1 at its end
+    const onScroll = () => {
+      const el = sectionRef.current;
+      if (!el || !ribbonRef.current) return;
+      const r = el.getBoundingClientRect();
+      const run = r.height - window.innerHeight;
+      ribbonRef.current.setProgress(run > 0 ? -r.top / run : 0);
+    };
+
     const near = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return;
@@ -59,39 +63,49 @@ export default function ReelStrip() {
       },
       { rootMargin: "120% 0px" }
     );
-    near.observe(stageRef.current);
+    near.observe(sectionRef.current);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
     return () => {
       disposed = true;
       near.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
       ribbonRef.current?.destroy();
       ribbonRef.current = null;
     };
   }, [play]);
 
-  const focusClip = (i) => {
-    ribbonRef.current?.focusClip(i);
-    setHot(i);
-  };
-
+  const shown = hot >= 0 ? hot : active;
+  const c = clips[filmOrder[shown]];
 
   return (
-    <section className="strip" id="reel" data-gl={gl} aria-labelledby="reel-title">
-      <div className="strip-head">
-        <h2 id="reel-title" className="head" data-split="lines">
-          The whole reel
-        </h2>
-        <p data-reveal>
-          Thirteen edits. Point at a frame to see
-          whose it is; click to play.
+    <section
+      className="strip"
+      id="reel"
+      ref={sectionRef}
+      data-gl={gl}
+      style={{ "--frames": filmOrder.length }}
+      aria-labelledby="reel-title"
+    >
+      <h2 id="reel-title" className="sr-only">
+        The whole reel
+      </h2>
+
+      <div className="strip-pin">
+        <div className="strip-stage" ref={stageRef} />
+
+        <p className="strip-hud strip-hud-l num" aria-hidden="true">
+          {pad(shown + 1)} / {pad(filmOrder.length)} · {c.client}
+        </p>
+        <p className="strip-hud strip-hud-r num" aria-hidden="true">
+          {c.aspect} · {formatDuration(c.duration)} · {hot >= 0 ? "Click to play" : c.kind}
         </p>
       </div>
 
-      <div className="strip-stage" ref={stageRef}>
-        <div className="strip-label" ref={labelRef} aria-hidden="true" />
-      </div>
-
+      {/* without WebGL: the same frames as a row to swipe through */}
       <div className="strip-fallback">
-        {atlasOrder.map((id) => (
+        {filmOrder.map((id) => (
           <button key={id} type="button" data-play={id}>
             <picture>
               <source type="image/avif" srcSet={mediaUrl(`${id}.avif`)} />
@@ -102,31 +116,20 @@ export default function ReelStrip() {
         ))}
       </div>
 
-      <ul className="strip-index" data-reveal aria-label="Every edit on the strip">
-        {atlasOrder.map((id, i) => {
-          const c = clips[id];
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                data-play={id}
-                data-hot={hot === i}
-                onMouseEnter={() => focusClip(i)}
-                onMouseLeave={() => focusClip(-1)}
-                onFocus={() => focusClip(i)}
-                onBlur={() => focusClip(-1)}
-              >
-                <span className="strip-name">
-                  {c.client}
-                  <span className="small">{c.client === c.title ? "Amanuel’s own cut" : c.title}</span>
-                </span>
-                <span className="num small">
-                  {c.aspect} · {formatDuration(c.duration)}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+      {/* keyboard and screen readers: every frame as a button */}
+      <ul className="sr-only" aria-label="Every edit on the strip">
+        {filmOrder.map((id, i) => (
+          <li key={id}>
+            <button
+              type="button"
+              data-play={id}
+              onFocus={() => ribbonRef.current?.focusFrame(i)}
+              onBlur={() => ribbonRef.current?.focusFrame(-1)}
+            >
+              {clips[id].client}: {clips[id].title}, {formatDuration(clips[id].duration)}
+            </button>
+          </li>
+        ))}
       </ul>
     </section>
   );
