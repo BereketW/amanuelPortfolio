@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Amanuel Teferi: an A whose crossbar is a play button. -->
+  <rect width="64" height="64" rx="14" fill="#161716"/>
+  <path d="M27.5 9H36.5L53 54H44L32 22.5L20 54H11Z" fill="#f4f3f0"/>
+  <path d="M28 36.5V48L37.5 42.25Z" fill="#ff4500"/>
+</svg>
