@@ -945,7 +945,7 @@ button {
   padding: 38vh 0 44px;
   pointer-events: none;
   visibility: hidden;
-  transition: visibility 0s 0.25s;
+  transition: visibility 0s 0.4s;
 }
 
 .reel-item[data-on="true"] {
@@ -1011,22 +1011,32 @@ button {
   letter-spacing: -0.01em;
 }
 
-/* the details of a project rise in as its footage comes into the light */
-.reel-item > * {
-  opacity: 0;
-  translate: 0 18px;
-  transition: opacity 0.25s var(--ease-out), translate 0.25s var(--ease-out);
+/* When a project comes into the light its words and figures roll up into
+   place one after another, each through its own mask; the project it
+   replaces rolls out the way the page is moving. --d is each piece's turn. */
+.roll {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  /* room for ascenders and descenders, which tight line-heights would clip */
+  padding: 0.12em 0 0.14em;
+  margin: -0.12em 0 -0.14em;
 }
 
-.reel-item[data-on="true"] > * {
-  opacity: 1;
+.roll > span {
+  display: inline-block;
+  translate: 0 110%;
+  transition: translate 0.35s cubic-bezier(0.55, 0, 0.75, 0.3);
+}
+
+.reel-item[data-pos="before"] .roll > span {
+  translate: 0 -110%;
+}
+
+.reel-item[data-on="true"] .roll > span {
   translate: 0 0;
-  transition-duration: 0.6s;
+  transition: translate 0.8s var(--ease-out) calc(var(--d) * 1s + 0.12s);
 }
-
-.reel-item[data-on="true"] > :nth-child(2) { transition-delay: 0.05s; }
-.reel-item[data-on="true"] > :nth-child(3) { transition-delay: 0.1s; }
-.reel-item[data-on="true"] > :nth-child(4) { transition-delay: 0.15s; }
 
 .reel-frames {
   grid-column: 6 / span 7;
@@ -1140,9 +1150,10 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reel-item > *,
+  .reel-item,
+  .reel-item .roll > span,
   .reel-card {
-    transition: none;
+    transition: none !important;
   }
 }
 

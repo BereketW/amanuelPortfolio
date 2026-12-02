@@ -22,6 +22,69 @@ function Facts({ project }) {
   );
 }
 
+/* Text cut into pieces that roll in one after another. `by` is "word" or
+   "char"; `at` is when the first piece starts and `step` the gap between
+   pieces, in seconds. The whole text stays readable to screen readers. */
+function Roll({ text, by = "word", at, step }) {
+  const parts = by === "char" ? [...text] : text.split(" ");
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {parts.map((part, i) => (
+          <span key={i}>
+            {by === "word" && i > 0 && " "}
+            <span className="roll">
+              <span style={{ "--d": (at + i * step).toFixed(3) }}>{part}</span>
+            </span>
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+// The pinned details of one project, timed piece by piece: label, name,
+// note, then each figure character by character with its caption after it.
+function Details({ project }) {
+  const words = (t) => t.split(" ").length;
+  let t = 0;
+  const kind = { at: t, step: 0 };
+  t += 0.06;
+  const title = { at: t, step: 0.06 };
+  t += words(project.client) * 0.06;
+  const about = { at: t, step: 0.012 };
+  t += Math.min(words(project.about) * 0.012, 0.2) + 0.08;
+  return (
+    <>
+      <span className="reel-kind">
+        <Roll text={kindOf(project)} {...kind} />
+      </span>
+      <h3 className="reel-title">
+        <Roll text={project.client} {...title} />
+      </h3>
+      <p className="reel-about">
+        <Roll text={project.about} {...about} />
+      </p>
+      <ul className="reel-facts">
+        {projectFacts(project).map((f, i) => {
+          const at = t + i * 0.12;
+          return (
+            <li key={f.label}>
+              <span className="reel-value num">
+                <Roll text={f.value} by="char" at={at} step={0.05} />
+              </span>
+              <span className="reel-label">
+                <Roll text={f.label} at={at + 0.1} step={0.03} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
 function kindOf(project) {
   return [...new Set(project.clips.map((id) => clips[id].kind))].join(" · ");
 }
@@ -113,11 +176,14 @@ export default function Reel() {
       <div className="reel-body">
         <div className="reel-info" aria-live="polite">
           {reelProjects.map((p, i) => (
-            <div className="reel-item" key={p.client} data-on={i === active} aria-hidden={i !== active}>
-              <span className="reel-kind">{kindOf(p)}</span>
-              <h3 className="reel-title">{p.client}</h3>
-              <p className="reel-about">{p.about}</p>
-              <Facts project={p} />
+            <div
+              className="reel-item"
+              key={p.client}
+              data-on={i === active}
+              data-pos={i < active ? "before" : i > active ? "after" : "on"}
+              aria-hidden={i !== active}
+            >
+              <Details project={p} />
             </div>
           ))}
         </div>
