@@ -19,7 +19,10 @@ export default function Showreel() {
           <span>Reels, brand spots, YouTube, long-form</span>
         </div>
         <div className="thumb">
-          <img src={mediaUrl("showreel-thumb.webp")} alt="A frame from the showreel" width="1280" height="720" loading="lazy" />
+          <picture>
+            <source type="image/avif" srcSet={mediaUrl("showreel-thumb.avif")} />
+            <img src={mediaUrl("showreel-thumb.webp")} alt="A frame from the showreel" width="1280" height="720" loading="lazy" />
+          </picture>
         </div>
         <button className="btn" type="button" data-play="showreel">
           Play with sound <span className="btn-mark" aria-hidden="true" />

@@ -1557,3 +1557,8 @@ button {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+/* <picture> only picks the format (AVIF or WebP); it takes no part in layout. */
+picture {
+  display: contents;
+}

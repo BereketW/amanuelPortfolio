@@ -113,7 +113,7 @@ export default function Hero() {
   return (
     <section className="hero" id="top" ref={ref} aria-label="Introduction">
       {/* The first frame of the monitor is the largest thing on the first screen. */}
-      <link rel="preload" as="image" href={poster(screens[0].id)} fetchPriority="high" />
+      <link rel="preload" as="image" href={poster(screens[0].id, { format: "webp" })} fetchPriority="high" />
       <div className="hero-pin">
         <h1 className="display">
           <span className="hero-word w1">
@@ -168,7 +168,7 @@ export default function Hero() {
             <div key={s.id} className="hm-layer" data-on={i <= active} style={{ zIndex: i + 1 }}>
               <video
                 ref={(v) => (videoRefs.current[i] = v)}
-                poster={i === 0 ? poster(s.id) : undefined}
+                poster={i === 0 ? poster(s.id, { format: "webp" }) : undefined}
                 muted
                 loop
                 playsInline

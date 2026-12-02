@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { atlasOrder, clips, formatDuration, poster } from "@/lib/reel";
+import { atlasOrder, clips, formatDuration } from "@/lib/reel";
 import { usePlayer } from "@/components/Providers";
 import { mediaUrl } from "@/lib/media";
 
@@ -93,7 +93,10 @@ export default function ReelStrip() {
       <div className="strip-fallback">
         {atlasOrder.map((id) => (
           <button key={id} type="button" data-play={id}>
-            <img src={poster(id)} alt="" width="180" height="240" loading="lazy" />
+            <picture>
+              <source type="image/avif" srcSet={mediaUrl(`${id}.avif`)} />
+              <img src={mediaUrl(`${id}.webp`)} alt="" width="180" height="240" loading="lazy" />
+            </picture>
             <span className="small">{clips[id].client}</span>
           </button>
         ))}
