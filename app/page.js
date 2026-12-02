@@ -3,7 +3,7 @@ import Nav from "@/components/Nav";
 import Hero from "@/components/Hero";
 import Showreel from "@/components/Showreel";
 import Work from "@/components/Work";
-import Reel from "@/components/Reel";
+import ReelStrip from "@/components/ReelStrip";
 import Process from "@/components/Process";
 import About from "@/components/About";
 import Contact from "@/components/Contact";
@@ -17,7 +17,7 @@ export default function Home() {
         <Hero />
         <Showreel />
         <Work />
-        <Reel />
+        <ReelStrip />
         <Process />
         <About />
         <Contact />

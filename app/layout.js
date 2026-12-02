@@ -1,4 +1,4 @@
-import { Archivo, Geist_Mono, Noto_Sans_Ethiopic } from "next/font/google";
+import { Archivo, Noto_Sans_Ethiopic } from "next/font/google";
 import "./globals.css";
 import { mediaUrl } from "@/lib/media";
 
@@ -7,15 +7,6 @@ const archivo = Archivo({
   axes: ["wdth"],
   variable: "--font-archivo",
   display: "swap",
-});
-
-// Small uppercase labels in the reel only; not needed for the first paint.
-const mono = Geist_Mono({
-  subsets: ["latin"],
-  weight: ["600"],
-  variable: "--font-geist-mono",
-  display: "swap",
-  preload: false,
 });
 
 const ethiopic = Noto_Sans_Ethiopic({
@@ -45,7 +36,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${mono.variable} ${ethiopic.variable}`}>
+    <html lang="en" className={`${archivo.variable} ${ethiopic.variable}`}>
       <body>{children}</body>
     </html>
   );
