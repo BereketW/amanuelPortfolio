@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { clips, poster, projectFacts, reelProjects } from "@/lib/reel";
+import { clips, formatDuration, poster, projectFacts, reelProjects } from "@/lib/reel";
 import { reducedMotion, saveData, videoUrl } from "@/lib/media";
 
 /* "The whole reel": every client as one project. On wide screens the
@@ -16,6 +16,65 @@ function Facts({ project }) {
         <li key={f.label}>
           <span className="reel-value num">{f.value}</span>
           <span className="reel-label">{f.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* A figure that counts to its new value like a clock: 0:29 runs down
+   through 0:28, 0:27… to 0:24 rather than being swapped. Interrupted
+   mid-count, it carries on from wherever it had got to. */
+function Counter({ to, time }) {
+  const [shown, setShown] = useState(to);
+  const now = useRef(to);
+  useEffect(() => {
+    const from = now.current;
+    if (from === to || reducedMotion()) {
+      now.current = to;
+      setShown(to);
+      return;
+    }
+    // longer runs take a little longer, but never drag
+    const span = Math.min(1400, 450 + Math.abs(to - from) * 14);
+    const start = performance.now();
+    let raf;
+    const tick = (t) => {
+      const k = Math.min(1, (t - start) / span);
+      now.current = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      setShown(now.current);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return time ? formatDuration(shown) : String(Math.round(shown));
+}
+
+// Text that flips over only when it actually changes.
+function Flip({ text }) {
+  return (
+    <span className="roll">
+      <span key={text} className="flip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+/* The three figures under the pinned details stay put from project to
+   project; only what changes moves. */
+function LiveFacts({ project }) {
+  return (
+    <ul className="reel-facts reel-live" aria-hidden="true">
+      {projectFacts(project).map((f, i) => (
+        <li key={i}>
+          <span className="reel-value num">
+            {f.count != null ? <Counter to={f.count} time={f.time} /> : <Flip text={f.value} />}
+          </span>
+          <span className="reel-label">
+            <Flip text={f.label} />
+          </span>
         </li>
       ))}
     </ul>
@@ -44,8 +103,7 @@ function Roll({ text, by = "word", at, step }) {
   );
 }
 
-// The pinned details of one project, timed piece by piece: label, name,
-// note, then each figure character by character with its caption after it.
+// The pinned details of one project, timed piece by piece: label, name, note.
 function Details({ project }) {
   const words = (t) => t.split(" ").length;
   let t = 0;
@@ -54,7 +112,6 @@ function Details({ project }) {
   const title = { at: t, step: 0.06 };
   t += words(project.client) * 0.06;
   const about = { at: t, step: 0.012 };
-  t += Math.min(words(project.about) * 0.012, 0.2) + 0.08;
   return (
     <>
       <span className="reel-kind">
@@ -66,20 +123,13 @@ function Details({ project }) {
       <p className="reel-about">
         <Roll text={project.about} {...about} />
       </p>
-      <ul className="reel-facts">
-        {projectFacts(project).map((f, i) => {
-          const at = t + i * 0.12;
-          return (
-            <li key={f.label}>
-              <span className="reel-value num">
-                <Roll text={f.value} by="char" at={at} step={0.05} />
-              </span>
-              <span className="reel-label">
-                <Roll text={f.label} at={at + 0.1} step={0.03} />
-              </span>
-            </li>
-          );
-        })}
+      {/* the figures themselves are drawn once, in LiveFacts */}
+      <ul className="sr-only">
+        {projectFacts(project).map((f) => (
+          <li key={f.label}>
+            {f.value} {f.label}
+          </li>
+        ))}
       </ul>
     </>
   );
@@ -174,7 +224,7 @@ export default function Reel() {
       </header>
 
       <div className="reel-body">
-        <div className="reel-info" aria-live="polite">
+        <div className="reel-info">
           {reelProjects.map((p, i) => (
             <div
               className="reel-item"
@@ -186,6 +236,7 @@ export default function Reel() {
               <Details project={p} />
             </div>
           ))}
+          <LiveFacts project={reelProjects[active]} />
         </div>
 
         <ol className="reel-frames">
